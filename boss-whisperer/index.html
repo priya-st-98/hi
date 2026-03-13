@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boss Whisperer — NAIG Survival Training</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙️</text></svg>" />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Playfair+Display:wght@700;800;900&display=swap" rel="stylesheet" />
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #1a1a2e; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    @keyframes wave { from { height: 4px; } to { height: 32px; } }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    button:active { transform: scale(0.97) !important; }
+    textarea:focus, input:focus { outline: none; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    const EMOTIONS = {
+      joy: { label: "Joy", color: "#FFD93D", bg: "#FFF8DC", emoji: "😄", dark: "#E6B800" },
+      sadness: { label: "Sadness", color: "#4A90D9", bg: "#E8F0FE", emoji: "😢", dark: "#2D6CB5" },
+      anger: { label: "Anger", color: "#E74C3C", bg: "#FDEDEC", emoji: "🔥", dark: "#C0392B" },
+      fear: { label: "Fear", color: "#9B59B6", bg: "#F4ECF7", emoji: "😰", dark: "#7D3C98" },
+      disgust: { label: "Disgust", color: "#2ECC71", bg: "#E8F8F0", emoji: "🤢", dark: "#1FA855" },
+      anxiety: { label: "Anxiety", color: "#F39C12", bg: "#FEF5E7", emoji: "😬", dark: "#D68910" },
+    };
+
+    const SCENARIOS = [
+      {
+        id: 1,
+        clip: 'Boss walks into Monday\'s standup 3 minutes late. He sets his coffee down a bit too firmly, exhales through his nose, and says: "Right. So. The deck. Where are we."',
+        subtext: "No question mark. Not a question.",
+        answer: "anger",
+        explanation: "That's simmering frustration disguised as composure. The clipped sentences, no greeting, and the rhetorical non-question are classic tells.",
+        nextMove: "Have your update ready in 15 seconds or less. Lead with progress, not problems. This is not the time for 'actually, about that...'",
+      },
+      {
+        id: 2,
+        clip: 'After reading your policy brief, boss leans back, taps the table twice, and says with rising intonation: "This is... actually quite solid. Who helped you with the framing on page 3?"',
+        subtext: "He's smiling. Genuinely.",
+        answer: "joy",
+        explanation: "The pause before 'actually quite solid' is him being pleasantly surprised. Asking who helped = he wants to know the thought process because he's impressed, not suspicious.",
+        nextMove: "Bask, but briefly. Say 'happy to walk you through our thinking' \u2014 the 'our' shows team credit, which he respects. Then ask if he'd like to share it upward.",
+      },
+      {
+        id: 3,
+        clip: 'In a 1-on-1, boss stares at his laptop while you\'re mid-sentence, then says: "Mmhmm. Yeah. So what\'s the timeline on the other thing \u2014 the compute paper?"',
+        subtext: "He hasn't looked up once.",
+        answer: "anxiety",
+        explanation: "He's not rude \u2014 he's overwhelmed. The 'other thing' and topic-jumping means his mental queue is overflowing. He's anxious about something upstream you can't see yet.",
+        nextMove: "Don't take it personally. Rapid-fire your answer on the compute paper, then offer: 'Want me to send you a one-pager so you have it for your meeting?' He'll be grateful.",
+      },
+      {
+        id: 4,
+        clip: 'During a cross-agency meeting, boss says very little. When asked for NAIG\'s position, he responds slowly: "We\'re... still working through the implications. I don\'t want to commit to a direction prematurely."',
+        subtext: "His voice is lower than usual. He's choosing every word.",
+        answer: "fear",
+        explanation: "He's uncertain and doesn't want to be pinned down. The slow pacing and hedge language ('implications', 'prematurely') signal he's worried about making the wrong call in a high-stakes setting.",
+        nextMove: "After the meeting, don't ask 'what do you think?' \u2014 he doesn't know yet. Instead, send him 2-3 crisp options with trade-offs so he can react rather than create from scratch.",
+      },
+      {
+        id: 5,
+        clip: 'You pitch an idea for a new community engagement format. Boss listens, nods, then says: "It\'s... fine. Sure. We can try it." He immediately moves to the next agenda item.',
+        subtext: "The 'sure' was flat. No follow-up questions.",
+        answer: "disgust",
+        explanation: "That's polite disapproval. 'Fine' in boss-speak is almost never fine. The lack of curiosity or follow-up means he's already mentally filed it under 'not worth fighting about but I don't love it.'",
+        nextMove: "Don't push harder in the moment. Refine the idea, come back with a sharper version that addresses what he likely didn't like (usually: not ambitious enough, or too risky with no mitigation). Let him see version 2 before the next meeting.",
+      },
+      {
+        id: 6,
+        clip: 'End of a long Friday. Boss is packing up and casually says: "Hey \u2014 that thing you did with the stakeholder mapping? I used it in my brief to the Minister this morning. Went well."',
+        subtext: "He's halfway out the door. Almost said it as an afterthought.",
+        answer: "joy",
+        explanation: "This is peak boss-joy. He won't write you a thank-you card \u2014 this thrown-over-the-shoulder compliment IS the thank-you card. He literally brought your work to a Minister.",
+        nextMove: "A brief 'glad it helped!' is enough. Don't over-celebrate or ask for details. Quietly note this down \u2014 it's performance review gold. Then keep doing exactly that kind of work.",
+      },
+      {
+        id: 7,
+        clip: 'Monday morning Slack message at 7:14am: "Can we move the Lorong AI sync to today? Need to walk through something. Also \u2014 did you see the Straits Times piece this weekend?"',
+        subtext: "7:14am. On a Monday. Two questions.",
+        answer: "anxiety",
+        explanation: "Early morning, accelerated timeline, vague 'need to walk through something' \u2014 he's been thinking about this since the weekend. The ST article may have triggered something from leadership.",
+        nextMove: "Reply within 20 minutes: 'Sure, I can do [time]. And yes, saw the piece \u2014 happy to prep talking points if useful.' You're signaling you're already ahead of it.",
+      },
+      {
+        id: 8,
+        clip: 'In a review meeting, you present three options for Kampung AI\'s launch strategy. Boss listens to all three, then says: "I think you already know which one I\'d pick. Why did you even include option C?"',
+        subtext: "He's leaning forward. There's a slight smirk.",
+        answer: "joy",
+        explanation: "Don't be fooled by the challenge \u2014 the smirk and lean-in mean he's pleased you're thinking strategically. 'You already know' is him saying you've internalized his judgment. This is mentorship, not criticism.",
+        nextMove: "Laugh it off: 'Option C was there to make A look better.' He'll appreciate the self-awareness and humor. Then drive the conversation toward executing option A.",
+      },
+      {
+        id: 9,
+        clip: 'After a partner meeting that went sideways, boss is silent in the elevator. Once back in the office, he says to the team: "Let\'s... not do a retro on that one right now. Give me an hour."',
+        subtext: "He's rubbing the bridge of his nose. The 'give me an hour' was quiet.",
+        answer: "sadness",
+        explanation: "He's not angry \u2014 he's disappointed, possibly in himself. The request for space and the physical self-soothing gesture (nose bridge) suggest he's processing what went wrong and may feel he could have handled it differently.",
+        nextMove: "Respect the hour. Don't hover. After 60-90 minutes, swing by with something useful \u2014 not 'are you okay?' but 'I drafted a follow-up email to [partner] in case you want to send something.' Action over sympathy.",
+      },
+      {
+        id: 10,
+        clip: 'Boss calls you into his office, closes the door, and says: "I\'m going to share something with you, but I need you to sit on it for a week. There might be a restructure coming. I want our team positioned well."',
+        subtext: "Door closed. Eye contact. Measured tone.",
+        answer: "fear",
+        explanation: "Door-closing + confidentiality + 'might be' = he's operating in uncertainty and pulling you into his inner circle to prepare. He's scared of being caught flat-footed by org changes.",
+        nextMove: "First: be honored he's trusting you. Second: say 'understood \u2014 what do you need from me this week?' Don't speculate out loud. Don't tell anyone. Deliver whatever positioning work he needs quietly and quickly.",
+      },
+    ];
+
+    const RANKS = [
+      { min: 0, max: 3, title: "Intern Energy", subtitle: "You walked into his office during a door-closed meeting, didn't you?", emoji: "😅" },
+      { min: 4, max: 5, title: "Cautious Observer", subtitle: "You can sense danger, but sometimes you still send the email at the wrong time.", emoji: "🔍" },
+      { min: 6, max: 7, title: "Mood Radar", subtitle: "You read the room well. You know when to push and when to bring coffee.", emoji: "📡" },
+      { min: 8, max: 9, title: "Boss Whisperer", subtitle: "You can decode a sigh at 50 metres. Ministers wish they had your read.", emoji: "🧠" },
+      { min: 10, max: 10, title: "The Shadow PS", subtitle: "At this point, you could write his talking points before he thinks them. Terrifying.", emoji: "👁\uFE0F" },
+    ];
+
+    function getRank(score) {
+      return RANKS.find((r) => score >= r.min && score <= r.max);
+    }
+
+    const SURVIVAL_GUIDE = [
+      {
+        emotion: "joy",
+        signals: "Casual compliments thrown over the shoulder. Asks follow-up questions on your work. Uses names. Smiles at the start of meetings. Says 'nice' or 'solid' without caveats.",
+        dos: "Ride the wave \u2014 pitch new ideas, ask for stretch opportunities, or raise that thing you've been sitting on. Joy-mode boss is most receptive to bold moves and will remember your initiative.",
+        donts: "Over-celebrate or match his energy with excessive enthusiasm. Don't use his good mood to dump bad news \u2014 that's a betrayal of the vibe. Save problems for neutral mode.",
+        magicPhrase: "That went well \u2014 want me to build on it?",
+      },
+      {
+        emotion: "sadness",
+        signals: "Quieter than usual. Shorter emails. Avoids eye contact. Sighs. Says things like 'it is what it is.' May cancel optional meetings. Physical tells: rubbing forehead, staring out the window.",
+        dos: "Give space but stay visible. Show up with useful actions, not sympathy. Send a draft, prep a brief, handle something he'd normally do. Action communicates care better than words.",
+        donts: "Ask 'are you okay?' directly \u2014 he won't answer honestly and it puts him on the spot. Don't pile on with more problems. Don't disappear either \u2014 absence reads as disinterest.",
+        magicPhrase: "I've got [task] covered \u2014 just wanted you to know.",
+      },
+      {
+        emotion: "anger",
+        signals: "Clipped sentences. No greetings. Speaks faster or unnervingly slower. Puts things down firmly. Rhetorical questions. 'So.' at the start of sentences. Jaw tension.",
+        dos: "Be concise, structured, and solution-oriented. Lead with what's done, not what's pending. If the anger is directed at you, own it fast and pivot to the fix. Mirror his pace \u2014 be brisk.",
+        donts: "Ramble, make excuses, or try to lighten the mood with humour. Don't CC him on low-priority threads. Don't send long emails. Absolutely do not say 'I think we need to have a conversation about this.'",
+        magicPhrase: "Understood. Here's what I'm doing about it.",
+      },
+      {
+        emotion: "fear",
+        signals: "Over-careful word choices. Hedging language ('potentially', 'we might consider'). Asks for more data before deciding. Delays commitments. Wants options, not recommendations. Closed-door meetings increase.",
+        dos: "Reduce his uncertainty. Bring 2-3 crisp options with trade-offs laid out. Do the scenario planning so he doesn't have to. Anticipate what his boss might ask and prep him for it.",
+        donts: "Force a decision. Don't add more unknowns or say 'it depends.' Don't go to him with open-ended problems \u2014 always bring a framing. Never share his private concerns with the team.",
+        magicPhrase: "I've mapped out three paths \u2014 here are the trade-offs for each.",
+      },
+      {
+        emotion: "disgust",
+        signals: "Flat 'okay' or 'fine' with no enthusiasm. Quick topic changes. Doesn't ask follow-up questions. Polite but clearly disengaged. May say 'sure, we can try' with zero conviction.",
+        dos: "Read the signal and regroup. Don't push harder in the moment. Go back, figure out what didn't land (usually: not ambitious enough, too risky without mitigation, or unclear value prop), and come back with V2.",
+        donts: "Pretend the 'fine' was genuine approval. Don't escalate by asking 'what didn't you like about it?' in public. Don't abandon the idea entirely either \u2014 refine it. He's not saying no, he's saying 'not like this.'",
+        magicPhrase: "Let me sharpen this and come back to you with a stronger version.",
+      },
+      {
+        emotion: "anxiety",
+        signals: "Early morning messages. Accelerated timelines. Topic-jumping mid-conversation. Vague references ('the other thing'). Checking phone during meetings. Multiple questions in one message. Appears distracted.",
+        dos: "Move fast and communicate proactively. Reply quickly, even if it's just 'on it.' Send status updates before he asks. Offer to prep materials for whatever's making him anxious \u2014 even if you're guessing.",
+        donts: "Add to his queue. Don't send long messages that need thoughtful replies. Don't take his distraction personally. Don't wait for perfect \u2014 he needs 80% now, not 100% next week.",
+        magicPhrase: "Already on it \u2014 I'll have something for you by [specific time].",
+      },
+    ];
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function EmotionButton({ emotionKey, selected, correct, revealed, onClick }) {
+      const e = EMOTIONS[emotionKey];
+      const isCorrect = correct === emotionKey;
+      let border = "2px solid transparent";
+      let bg = e.bg;
+      let scale = "scale(1)";
+      let opacity = 1;
+
+      if (revealed) {
+        if (isCorrect) { border = `3px solid ${e.dark}`; bg = e.color + "44"; scale = "scale(1.05)"; }
+        else if (selected === emotionKey) { opacity = 0.5; border = "2px solid #ccc"; }
+        else { opacity = 0.4; }
+      } else if (selected === emotionKey) { border = `2px solid ${e.dark}`; bg = e.color + "33"; }
+
+      return (
+        <button onClick={() => !revealed && onClick(emotionKey)} style={{
+          display: "flex", flexDirection: "column", alignItems: "center", gap: 6,
+          padding: "14px 10px", borderRadius: 16, border, background: bg,
+          cursor: revealed ? "default" : "pointer", transition: "all 0.25s ease",
+          transform: scale, opacity, flex: "1 1 0", minWidth: 80,
+        }}>
+          <span style={{ fontSize: 28 }}>{e.emoji}</span>
+          <span style={{ fontSize: 13, fontWeight: 700, color: e.dark, fontFamily: "'Nunito', sans-serif" }}>{e.label}</span>
+        </button>
+      );
+    }
+
+    function ProgressBar({ current, total, score }) {
+      return (
+        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
+          <div style={{ flex: 1, height: 8, background: "#E8E8E8", borderRadius: 99, overflow: "hidden" }}>
+            <div style={{ width: `${(current / total) * 100}%`, height: "100%", background: "linear-gradient(90deg, #FFD93D, #F39C12, #E74C3C)", borderRadius: 99, transition: "width 0.5s ease" }} />
+          </div>
+          <span style={{ fontFamily: "'Nunito', sans-serif", fontWeight: 800, fontSize: 14, color: "#555", minWidth: 60, textAlign: "right" }}>{current}/{total}</span>
+          <span style={{ fontFamily: "'Nunito', sans-serif", fontWeight: 800, fontSize: 14, color: "#FFD93D", background: "#2C2C2C", padding: "3px 10px", borderRadius: 99, minWidth: 40, textAlign: "center" }}>⭐ {score}</span>
+        </div>
+      );
+    }
+
+    function BossWhisperer() {
+      const [phase, setPhase] = useState("intro");
+      const [scenarios, setScenarios] = useState([]);
+      const [currentIdx, setCurrentIdx] = useState(0);
+      const [selected, setSelected] = useState(null);
+      const [score, setScore] = useState(0);
+      const [showExplanation, setShowExplanation] = useState(false);
+      const [animateIn, setAnimateIn] = useState(true);
+      const emotionOrder = useRef(shuffle(Object.keys(EMOTIONS)));
+
+      // Live analysis state
+      const [isRecording, setIsRecording] = useState(false);
+      const [transcript, setTranscript] = useState("");
+      const [manualInput, setManualInput] = useState("");
+      const [inputMode, setInputMode] = useState("mic"); // mic or text
+      const [liveEmotion, setLiveEmotion] = useState(null);
+      const [liveAnalysis, setLiveAnalysis] = useState(null);
+      const [analyzing, setAnalyzing] = useState(false);
+      const [recordingTime, setRecordingTime] = useState(0);
+      const [liveError, setLiveError] = useState(null);
+      const recognitionRef = useRef(null);
+      const timerRef = useRef(null);
+
+      function startRecording() {
+        setTranscript(""); setLiveEmotion(null); setLiveAnalysis(null); setLiveError(null); setRecordingTime(0);
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) { setLiveError("Speech recognition not supported. Try Chrome, or switch to text input mode."); return; }
+        const recognition = new SR();
+        recognition.continuous = true; recognition.interimResults = true; recognition.lang = "en-SG";
+        recognition.onresult = (event) => {
+          let final = "", interim = "";
+          for (let i = 0; i < event.results.length; i++) {
+            if (event.results[i].isFinal) final += event.results[i][0].transcript + " ";
+            else interim += event.results[i][0].transcript;
+          }
+          setTranscript(final + interim);
+        };
+        recognition.onerror = (event) => {
+          if (event.error !== "no-speech") { setLiveError("Mic error: " + event.error + ". Try text input mode instead."); stopRecording(); }
+        };
+        recognition.start();
+        recognitionRef.current = recognition;
+        setIsRecording(true);
+        timerRef.current = setInterval(() => setRecordingTime((t) => t + 1), 1000);
+      }
+
+      function stopRecording() {
+        if (recognitionRef.current) { recognitionRef.current.stop(); recognitionRef.current = null; }
+        if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+        setIsRecording(false);
+      }
+
+      async function analyzeTranscript() {
+        const text = inputMode === "mic" ? transcript.trim() : manualInput.trim();
+        if (!text) { setLiveError("No text to analyse. " + (inputMode === "mic" ? "Record something first." : "Type or paste what the boss said.")); return; }
+        setAnalyzing(true); setLiveError(null);
+
+        try {
+          const response = await fetch("/api/analyze", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ transcript: text }),
+          });
+          const result = await response.json();
+          if (result.error) throw new Error(result.error);
+          if (EMOTIONS[result.emotion]) { setLiveEmotion(result.emotion); setLiveAnalysis(result); setPhase("liveResult"); }
+          else { setLiveError("Unexpected result. Try a longer or clearer input."); }
+        } catch (err) {
+          setLiveError("Analysis failed \u2014 check your connection and try again.");
+          console.error(err);
+        } finally { setAnalyzing(false); }
+      }
+
+      useEffect(() => { return () => { if (recognitionRef.current) recognitionRef.current.stop(); if (timerRef.current) clearInterval(timerRef.current); }; }, []);
+
+      function startGame() {
+        setScenarios(shuffle(SCENARIOS).slice(0, 10));
+        setCurrentIdx(0); setScore(0); setSelected(null); setShowExplanation(false); setPhase("playing"); setAnimateIn(true);
+      }
+
+      function handleSelect(emotionKey) {
+        if (selected) return;
+        setSelected(emotionKey);
+        if (emotionKey === scenarios[currentIdx].answer) setScore((s) => s + 1);
+        setTimeout(() => setShowExplanation(true), 400);
+      }
+
+      function nextScenario() {
+        setAnimateIn(false);
+        setTimeout(() => {
+          if (currentIdx + 1 >= scenarios.length) setPhase("results");
+          else { setCurrentIdx((i) => i + 1); setSelected(null); setShowExplanation(false); emotionOrder.current = shuffle(Object.keys(EMOTIONS)); setAnimateIn(true); }
+        }, 250);
+      }
+
+      const scenario = scenarios[currentIdx];
+      const rank = getRank(score);
+      const activeTranscript = inputMode === "mic" ? transcript : manualInput;
+
+      return (
+        <div style={{ minHeight: "100vh", background: "linear-gradient(170deg, #1a1a2e 0%, #16213e 40%, #0f3460 100%)", display: "flex", justifyContent: "center", alignItems: "flex-start", padding: "24px 16px", fontFamily: "'Nunito', sans-serif" }}>
+          <div style={{ width: "100%", maxWidth: 560, opacity: animateIn ? 1 : 0, transform: animateIn ? "translateY(0)" : "translateY(20px)", transition: "all 0.35s ease" }}>
+
+            {/* INTRO */}
+            {phase === "intro" && (
+              <div style={{ textAlign: "center", paddingTop: 60 }}>
+                <div style={{ fontSize: 64, marginBottom: 12 }}>🎙️</div>
+                <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: 36, fontWeight: 900, color: "#FFD93D", margin: "0 0 8px", lineHeight: 1.1 }}>Boss Whisperer</h1>
+                <p style={{ color: "#8899AA", fontSize: 15, margin: "0 0 32px", lineHeight: 1.5, maxWidth: 400, marginLeft: "auto", marginRight: "auto" }}>
+                  A survival guide for NAIG officers.<br />Read the room. Decode the mood. Choose your next move wisely.
+                </p>
+                <div style={{ background: "rgba(255,255,255,0.05)", borderRadius: 16, padding: "20px 24px", marginBottom: 32, textAlign: "left", border: "1px solid rgba(255,255,255,0.08)" }}>
+                  <p style={{ color: "#CCDDEE", fontSize: 14, margin: 0, lineHeight: 1.7 }}>
+                    <strong style={{ color: "#FFD93D" }}>How it works:</strong><br />
+                    You'll face <strong>10 scenarios</strong> drawn from the daily life of a NAIG officer.
+                    Each describes your boss's tone, body language, and exact words.
+                    Your job: identify his <strong>core emotion</strong> using the Inside Out framework — then see the recommended next move.
+                  </p>
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center", marginBottom: 36 }}>
+                  {Object.entries(EMOTIONS).map(([key, e]) => (
+                    <span key={key} style={{ background: e.color + "22", color: e.color, padding: "5px 14px", borderRadius: 99, fontSize: 13, fontWeight: 700 }}>{e.emoji} {e.label}</span>
+                  ))}
+                </div>
+                <button onClick={startGame} style={{ background: "linear-gradient(135deg, #FFD93D, #F39C12)", color: "#1a1a2e", border: "none", padding: "16px 48px", borderRadius: 99, fontSize: 17, fontWeight: 900, cursor: "pointer", fontFamily: "'Nunito', sans-serif", letterSpacing: 0.5, boxShadow: "0 4px 24px rgba(255,217,61,0.3)", transition: "transform 0.2s" }}
+                  onMouseEnter={(e) => (e.target.style.transform = "scale(1.05)")} onMouseLeave={(e) => (e.target.style.transform = "scale(1)")}>
+                  🎮 Quiz Mode
+                </button>
+                <div style={{ margin: "16px 0", color: "#556677", fontSize: 13 }}>or</div>
+                <button onClick={() => { setPhase("live"); setAnimateIn(true); setTranscript(""); setManualInput(""); setLiveEmotion(null); setLiveAnalysis(null); setLiveError(null); }}
+                  style={{ background: "transparent", color: "#E74C3C", border: "2px solid #E74C3C", padding: "14px 40px", borderRadius: 99, fontSize: 16, fontWeight: 800, cursor: "pointer", fontFamily: "'Nunito', sans-serif", letterSpacing: 0.5, transition: "all 0.2s", display: "flex", alignItems: "center", gap: 8, margin: "0 auto" }}
+                  onMouseEnter={(e) => { e.currentTarget.style.background = "#E74C3C22"; }} onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}>
+                  <span style={{ width: 12, height: 12, borderRadius: "50%", background: "#E74C3C", display: "inline-block", animation: "pulse 1.5s infinite" }} />
+                  Live Analysis Mode
+                </button>
+                <p style={{ color: "#556677", fontSize: 12, marginTop: 10, maxWidth: 320, marginLeft: "auto", marginRight: "auto" }}>
+                  Record or type what the boss said. AI analyses the mood and tells you what to do next.
+                </p>
+              </div>
+            )}
+
+            {/* PLAYING */}
+            {phase === "playing" && scenario && (
+              <div>
+                <ProgressBar current={currentIdx + 1} total={scenarios.length} score={score} />
+                <div style={{ background: "rgba(255,255,255,0.06)", borderRadius: 20, padding: "28px 24px", border: "1px solid rgba(255,255,255,0.08)", marginBottom: 20 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
+                    <span style={{ fontSize: 20 }}>🎙️</span>
+                    <span style={{ color: "#FFD93D", fontWeight: 800, fontSize: 13, textTransform: "uppercase", letterSpacing: 1.5 }}>Scenario {currentIdx + 1}</span>
+                  </div>
+                  <p style={{ color: "#E8EEF4", fontSize: 15, lineHeight: 1.75, margin: "0 0 12px", fontStyle: "italic" }}>"{scenario.clip}"</p>
+                  <p style={{ color: "#8899AA", fontSize: 13, margin: 0, padding: "8px 12px", background: "rgba(255,255,255,0.04)", borderRadius: 8, borderLeft: "3px solid #F39C12" }}>{scenario.subtext}</p>
+                </div>
+                <p style={{ color: "#8899AA", fontSize: 13, fontWeight: 700, textAlign: "center", margin: "0 0 12px", textTransform: "uppercase", letterSpacing: 1 }}>What's he feeling?</p>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 20, justifyContent: "center" }}>
+                  {emotionOrder.current.map((key) => (
+                    <EmotionButton key={key} emotionKey={key} selected={selected} correct={scenario.answer} revealed={showExplanation} onClick={handleSelect} />
+                  ))}
+                </div>
+                {showExplanation && (
+                  <div style={{ background: selected === scenario.answer ? "rgba(46,204,113,0.08)" : "rgba(231,76,60,0.08)", border: `1px solid ${selected === scenario.answer ? "rgba(46,204,113,0.25)" : "rgba(231,76,60,0.25)"}`, borderRadius: 16, padding: "20px 22px", marginBottom: 16, animation: "fadeUp 0.4s ease" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+                      <span style={{ fontSize: 22 }}>{selected === scenario.answer ? "✅" : "❌"}</span>
+                      <span style={{ color: selected === scenario.answer ? "#2ECC71" : "#E74C3C", fontWeight: 800, fontSize: 15 }}>{selected === scenario.answer ? "Nailed it!" : "That's " + EMOTIONS[scenario.answer].label}</span>
+                      <span style={{ fontSize: 18 }}>{EMOTIONS[scenario.answer].emoji}</span>
+                    </div>
+                    <p style={{ color: "#CCDDEE", fontSize: 14, lineHeight: 1.65, margin: "0 0 14px" }}>{scenario.explanation}</p>
+                    <div style={{ background: "rgba(255,217,61,0.08)", border: "1px solid rgba(255,217,61,0.15)", borderRadius: 12, padding: "14px 16px" }}>
+                      <p style={{ color: "#FFD93D", fontSize: 12, fontWeight: 800, margin: "0 0 6px", textTransform: "uppercase", letterSpacing: 1 }}>🎯 Recommended Next Move</p>
+                      <p style={{ color: "#CCDDEE", fontSize: 13, lineHeight: 1.6, margin: 0 }}>{scenario.nextMove}</p>
+                    </div>
+                  </div>
+                )}
+                {showExplanation && (
+                  <div style={{ textAlign: "center" }}>
+                    <button onClick={nextScenario} style={{ background: "linear-gradient(135deg, #FFD93D, #F39C12)", color: "#1a1a2e", border: "none", padding: "13px 36px", borderRadius: 99, fontSize: 15, fontWeight: 800, cursor: "pointer", fontFamily: "'Nunito', sans-serif", boxShadow: "0 4px 20px rgba(255,217,61,0.25)" }}>
+                      {currentIdx + 1 >= scenarios.length ? "See Results →" : "Next Scenario →"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* RESULTS */}
+            {phase === "results" && rank && (
+              <div style={{ textAlign: "center", paddingTop: 40 }}>
+                <div style={{ fontSize: 72, marginBottom: 8 }}>{rank.emoji}</div>
+                <p style={{ color: "#8899AA", fontSize: 13, fontWeight: 700, textTransform: "uppercase", letterSpacing: 2, margin: "0 0 8px" }}>Your rank</p>
+                <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: 34, fontWeight: 900, color: "#FFD93D", margin: "0 0 10px" }}>{rank.title}</h2>
+                <p style={{ color: "#8899AA", fontSize: 14, lineHeight: 1.5, margin: "0 0 28px", maxWidth: 360, marginLeft: "auto", marginRight: "auto" }}>{rank.subtitle}</p>
+                <div style={{ background: "rgba(255,255,255,0.06)", borderRadius: 20, padding: "24px", marginBottom: 32, border: "1px solid rgba(255,255,255,0.08)" }}>
+                  <div style={{ fontSize: 48, fontWeight: 900, color: "#FFD93D", fontFamily: "'Playfair Display', serif" }}>{score} / {scenarios.length}</div>
+                  <p style={{ color: "#8899AA", fontSize: 13, margin: "8px 0 0" }}>scenarios correctly identified</p>
+                  <div style={{ display: "flex", justifyContent: "center", gap: 6, marginTop: 20, flexWrap: "wrap" }}>
+                    {scenarios.map((s, i) => { const e = EMOTIONS[s.answer]; return (
+                      <div key={i} style={{ width: 36, height: 36, borderRadius: 10, background: e.color + "33", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }} title={"Scenario " + (i+1) + ": " + e.label}>{e.emoji}</div>
+                    ); })}
+                  </div>
+                </div>
+                {/* Survival Guide */}
+                <div style={{ background: "rgba(255,255,255,0.04)", borderRadius: 20, padding: "24px 20px", marginBottom: 32, border: "1px solid rgba(255,255,255,0.08)", textAlign: "left" }}>
+                  <h3 style={{ fontFamily: "'Playfair Display', serif", fontSize: 22, fontWeight: 900, color: "#FFD93D", margin: "0 0 6px", textAlign: "center" }}>📋 The Survival Guide</h3>
+                  <p style={{ color: "#667788", fontSize: 12, textAlign: "center", margin: "0 0 20px" }}>Clip & keep. Your field manual for reading the room.</p>
+                  {SURVIVAL_GUIDE.map((g) => { const e = EMOTIONS[g.emotion]; return (
+                    <div key={g.emotion} style={{ background: e.color + "0A", border: `1px solid ${e.color}22`, borderRadius: 14, padding: 16, marginBottom: 12 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+                        <span style={{ fontSize: 22 }}>{e.emoji}</span>
+                        <span style={{ fontWeight: 800, fontSize: 15, color: e.color }}>When Boss Feels {e.label}</span>
+                      </div>
+                      <div style={{ marginBottom: 10 }}>
+                        <p style={{ color: "#99AABB", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: 1, margin: "0 0 4px" }}>🔍 Signals</p>
+                        <p style={{ color: "#BBCCDD", fontSize: 13, lineHeight: 1.55, margin: 0 }}>{g.signals}</p>
+                      </div>
+                      <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                        <div style={{ flex: "1 1 200px" }}>
+                          <p style={{ color: "#2ECC71", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: 1, margin: "0 0 4px" }}>✅ Do</p>
+                          <p style={{ color: "#BBCCDD", fontSize: 13, lineHeight: 1.55, margin: 0 }}>{g.dos}</p>
+                        </div>
+                        <div style={{ flex: "1 1 200px" }}>
+                          <p style={{ color: "#E74C3C", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: 1, margin: "0 0 4px" }}>❌ Don't</p>
+                          <p style={{ color: "#BBCCDD", fontSize: 13, lineHeight: 1.55, margin: 0 }}>{g.donts}</p>
+                        </div>
+                      </div>
+                      <div style={{ marginTop: 10, padding: "10px 12px", background: "rgba(255,217,61,0.06)", borderRadius: 8, borderLeft: `3px solid ${e.color}` }}>
+                        <p style={{ color: "#99AABB", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: 1, margin: "0 0 3px" }}>💬 Magic Phrase</p>
+                        <p style={{ color: "#E8EEF4", fontSize: 13, fontStyle: "italic", margin: 0 }}>"{g.magicPhrase}"</p>
+                      </div>
+                    </div>
+                  ); })}
+                </div>
+                <button onClick={() => { setPhase("intro"); setAnimateIn(true); }} style={{ background: "linear-gradient(135deg, #FFD93D, #F39C12)", color: "#1a1a2e", border: "none", padding: "14px 40px", borderRadius: 99, fontSize: 16, fontWeight: 900, cursor: "pointer", fontFamily: "'Nunito', sans-serif", boxShadow: "0 4px 24px rgba(255,217,61,0.3)", marginBottom: 12 }}>Play Again</button>
+                <p style={{ color: "#556677", fontSize: 12, marginTop: 8 }}>Scenarios shuffle each time. Master all 10.</p>
+              </div>
+            )}
+
+            {/* LIVE RECORDING */}
+            {phase === "live" && (
+              <div style={{ textAlign: "center", paddingTop: 40 }}>
+                <button onClick={() => { setPhase("intro"); setAnimateIn(true); stopRecording(); }} style={{ background: "none", border: "none", color: "#667788", fontSize: 13, cursor: "pointer", fontFamily: "'Nunito', sans-serif", fontWeight: 700, marginBottom: 24, display: "flex", alignItems: "center", gap: 6 }}>← Back to Menu</button>
+                <div style={{ fontSize: 48, marginBottom: 12 }}>{isRecording ? "🔴" : "🎙️"}</div>
+                <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: 28, fontWeight: 900, color: "#E74C3C", margin: "0 0 8px" }}>Live Analysis</h2>
+                <p style={{ color: "#8899AA", fontSize: 14, margin: "0 0 20px", lineHeight: 1.5, maxWidth: 400, marginLeft: "auto", marginRight: "auto" }}>
+                  Record or type what the boss said, then analyse. AI classifies the mood and tells you what to do.
+                </p>
+
+                {/* Mode toggle */}
+                <div style={{ display: "flex", justifyContent: "center", gap: 0, marginBottom: 20 }}>
+                  <button onClick={() => setInputMode("mic")} style={{ background: inputMode === "mic" ? "rgba(231,76,60,0.2)" : "rgba(255,255,255,0.05)", color: inputMode === "mic" ? "#E74C3C" : "#667788", border: `1px solid ${inputMode === "mic" ? "rgba(231,76,60,0.3)" : "rgba(255,255,255,0.1)"}`, padding: "8px 20px", borderRadius: "99px 0 0 99px", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "'Nunito', sans-serif" }}>🎤 Mic</button>
+                  <button onClick={() => setInputMode("text")} style={{ background: inputMode === "text" ? "rgba(231,76,60,0.2)" : "rgba(255,255,255,0.05)", color: inputMode === "text" ? "#E74C3C" : "#667788", border: `1px solid ${inputMode === "text" ? "rgba(231,76,60,0.3)" : "rgba(255,255,255,0.1)"}`, padding: "8px 20px", borderRadius: "0 99px 99px 0", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "'Nunito', sans-serif" }}>⌨️ Type</button>
+                </div>
+
+                {/* Input area */}
+                <div style={{ background: "rgba(255,255,255,0.04)", borderRadius: 20, padding: "28px 24px", border: `1px solid ${isRecording ? "rgba(231,76,60,0.3)" : "rgba(255,255,255,0.08)"}`, marginBottom: 20, transition: "border 0.3s", minHeight: 160 }}>
+                  {inputMode === "mic" && (
+                    <>
+                      {isRecording && (
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 12, marginBottom: 16 }}>
+                          <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#E74C3C", animation: "pulse 1s infinite" }} />
+                          <span style={{ color: "#E74C3C", fontWeight: 800, fontSize: 14, fontFamily: "monospace" }}>
+                            REC {Math.floor(recordingTime / 60).toString().padStart(2, "0")}:{(recordingTime % 60).toString().padStart(2, "0")}
+                          </span>
+                        </div>
+                      )}
+                      {isRecording && (
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 3, marginBottom: 16, height: 40 }}>
+                          {Array.from({ length: 24 }).map((_, i) => (
+                            <div key={i} style={{ width: 3, borderRadius: 2, background: "#E74C3C", animation: `wave 0.8s ease-in-out ${i * 0.05}s infinite alternate`, opacity: 0.6 }} />
+                          ))}
+                        </div>
+                      )}
+                      <div style={{ minHeight: 60, padding: "12px 16px", background: "rgba(255,255,255,0.03)", borderRadius: 12, textAlign: "left" }}>
+                        {transcript ? (
+                          <p style={{ color: "#CCDDEE", fontSize: 14, lineHeight: 1.65, margin: 0, fontStyle: "italic" }}>"{transcript}"</p>
+                        ) : (
+                          <p style={{ color: "#556677", fontSize: 13, margin: 0, fontStyle: "italic" }}>{isRecording ? "Listening... speak now" : "Transcript will appear here"}</p>
+                        )}
+                      </div>
+                    </>
+                  )}
+                  {inputMode === "text" && (
+                    <div>
+                      <p style={{ color: "#8899AA", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, margin: "0 0 10px" }}>What did the boss say?</p>
+                      <textarea value={manualInput} onChange={(e) => setManualInput(e.target.value)} placeholder='Type or paste what the boss said, e.g. "Right. So. The deck. Where are we."'
+                        style={{ width: "100%", minHeight: 100, padding: "14px 16px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12, color: "#CCDDEE", fontSize: 14, fontFamily: "'Nunito', sans-serif", lineHeight: 1.6, resize: "vertical" }} />
+                      <p style={{ color: "#445566", fontSize: 11, marginTop: 8, textAlign: "left" }}>Tip: include context like tone, body language, or setting for a more accurate read.</p>
+                    </div>
+                  )}
+                </div>
+
+                {liveError && (
+                  <div style={{ background: "rgba(231,76,60,0.1)", border: "1px solid rgba(231,76,60,0.25)", borderRadius: 12, padding: "12px 16px", marginBottom: 16 }}>
+                    <p style={{ color: "#E74C3C", fontSize: 13, margin: 0 }}>{liveError}</p>
+                  </div>
+                )}
+
+                {/* Controls */}
+                <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+                  {inputMode === "mic" && (
+                    !isRecording ? (
+                      <button onClick={startRecording} disabled={analyzing} style={{ background: "linear-gradient(135deg, #E74C3C, #C0392B)", color: "#fff", border: "none", padding: "14px 36px", borderRadius: 99, fontSize: 16, fontWeight: 800, cursor: analyzing ? "not-allowed" : "pointer", fontFamily: "'Nunito', sans-serif", boxShadow: "0 4px 20px rgba(231,76,60,0.3)", opacity: analyzing ? 0.5 : 1, display: "flex", alignItems: "center", gap: 8 }}>
+                        <span style={{ width: 12, height: 12, borderRadius: "50%", background: "#fff", display: "inline-block" }} />
+                        {transcript ? "Record Again" : "Start Recording"}
+                      </button>
+                    ) : (
+                      <button onClick={stopRecording} style={{ background: "rgba(255,255,255,0.1)", color: "#fff", border: "2px solid rgba(255,255,255,0.3)", padding: "14px 36px", borderRadius: 99, fontSize: 16, fontWeight: 800, cursor: "pointer", fontFamily: "'Nunito', sans-serif", display: "flex", alignItems: "center", gap: 8 }}>
+                        <span style={{ width: 12, height: 12, borderRadius: 2, background: "#E74C3C", display: "inline-block" }} />
+                        Stop Recording
+                      </button>
+                    )
+                  )}
+                  {((inputMode === "mic" && transcript && !isRecording) || (inputMode === "text" && manualInput.trim())) && (
+                    <button onClick={analyzeTranscript} disabled={analyzing} style={{
+                      background: analyzing ? "rgba(255,217,61,0.2)" : "linear-gradient(135deg, #FFD93D, #F39C12)",
+                      color: analyzing ? "#FFD93D" : "#1a1a2e", border: "none", padding: "14px 36px", borderRadius: 99, fontSize: 16, fontWeight: 800,
+                      cursor: analyzing ? "wait" : "pointer", fontFamily: "'Nunito', sans-serif",
+                      boxShadow: analyzing ? "none" : "0 4px 20px rgba(255,217,61,0.3)", display: "flex", alignItems: "center", gap: 8
+                    }}>
+                      {analyzing ? (<><span style={{ animation: "spin 1s linear infinite", display: "inline-block" }}>🔍</span> Analysing mood...</>) : "🧠 Analyse Mood"}
+                    </button>
+                  )}
+                </div>
+                <p style={{ color: "#445566", fontSize: 11, marginTop: 20, lineHeight: 1.5, maxWidth: 340, marginLeft: "auto", marginRight: "auto" }}>
+                  {inputMode === "mic" ? "Uses browser speech recognition (Chrome recommended). Audio stays on-device." : "Only the text you enter is sent for analysis."}
+                </p>
+              </div>
+            )}
+
+            {/* LIVE RESULT */}
+            {phase === "liveResult" && liveEmotion && liveAnalysis && (() => {
+              const e = EMOTIONS[liveEmotion];
+              const guide = SURVIVAL_GUIDE.find((g) => g.emotion === liveEmotion);
+              return (
+                <div style={{ paddingTop: 24 }}>
+                  <button onClick={() => { setPhase("live"); setAnimateIn(true); }} style={{ background: "none", border: "none", color: "#667788", fontSize: 13, cursor: "pointer", fontFamily: "'Nunito', sans-serif", fontWeight: 700, marginBottom: 20, display: "flex", alignItems: "center", gap: 6 }}>← Record Another</button>
+                  {/* Emotion header */}
+                  <div style={{ textAlign: "center", background: e.color + "11", border: `1px solid ${e.color}33`, borderRadius: 20, padding: "28px 24px", marginBottom: 20 }}>
+                    <div style={{ fontSize: 56, marginBottom: 8 }}>{e.emoji}</div>
+                    <p style={{ color: "#8899AA", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 2, margin: "0 0 4px" }}>Detected Mood</p>
+                    <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: 36, fontWeight: 900, color: e.color, margin: "0 0 8px" }}>{e.label}</h2>
+                    <span style={{
+                      background: liveAnalysis.confidence === "high" ? "rgba(46,204,113,0.2)" : liveAnalysis.confidence === "medium" ? "rgba(243,156,18,0.2)" : "rgba(231,76,60,0.2)",
+                      color: liveAnalysis.confidence === "high" ? "#2ECC71" : liveAnalysis.confidence === "medium" ? "#F39C12" : "#E74C3C",
+                      padding: "4px 14px", borderRadius: 99, fontSize: 12, fontWeight: 800, textTransform: "uppercase"
+                    }}>{liveAnalysis.confidence} confidence</span>
+                  </div>
+                  {/* Transcript */}
+                  <div style={{ background: "rgba(255,255,255,0.04)", borderRadius: 16, padding: "18px 20px", border: "1px solid rgba(255,255,255,0.08)", marginBottom: 16 }}>
+                    <p style={{ color: "#8899AA", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: 1, margin: "0 0 8px" }}>🎙️ What Was Said</p>
+                    <p style={{ color: "#CCDDEE", fontSize: 14, lineHeight: 1.6, margin: 0, fontStyle: "italic" }}>"{activeTranscript}"</p>
+                  </div>
+                  {/* Reasoning */}
+                  <div style={{ background: "rgba(255,255,255,0.04)", borderRadius: 16, padding: "18px 20px", border: "1px solid rgba(255,255,255,0.08)", marginBottom: 16 }}>
+                    <p style={{ color: "#8899AA", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: 1, margin: "0 0 8px" }}>🔍 Why This Emotion</p>
+                    <p style={{ color: "#CCDDEE", fontSize: 14, lineHeight: 1.6, margin: "0 0 12px" }}>{liveAnalysis.reasoning}</p>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                      {liveAnalysis.signals.split(",").map((s, i) => (
+                        <span key={i} style={{ background: e.color + "22", color: e.color, padding: "3px 10px", borderRadius: 99, fontSize: 12, fontWeight: 700 }}>{s.trim()}</span>
+                      ))}
+                    </div>
+                  </div>
+                  {/* Next move */}
+                  <div style={{ background: "rgba(46,204,113,0.06)", borderRadius: 16, padding: "18px 20px", border: "1px solid rgba(46,204,113,0.15)", marginBottom: 12 }}>
+                    <p style={{ color: "#2ECC71", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: 1, margin: "0 0 8px" }}>✅ Recommended Next Move</p>
+                    <p style={{ color: "#CCDDEE", fontSize: 14, lineHeight: 1.6, margin: 0 }}>{liveAnalysis.recommended_action}</p>
+                  </div>
+                  <div style={{ background: "rgba(231,76,60,0.06)", borderRadius: 16, padding: "18px 20px", border: "1px solid rgba(231,76,60,0.15)", marginBottom: 20 }}>
+                    <p style={{ color: "#E74C3C", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: 1, margin: "0 0 8px" }}>❌ Danger Zone</p>
+                    <p style={{ color: "#CCDDEE", fontSize: 14, lineHeight: 1.6, margin: 0 }}>{liveAnalysis.danger_zone}</p>
+                  </div>
+                  {/* Guide card */}
+                  {guide && (
+                    <div style={{ background: e.color + "0A", border: `1px solid ${e.color}22`, borderRadius: 16, padding: "18px 20px", marginBottom: 24 }}>
+                      <p style={{ color: e.color, fontSize: 13, fontWeight: 800, margin: "0 0 10px" }}>📋 General Playbook: When Boss Feels {e.label}</p>
+                      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
+                        <div style={{ flex: "1 1 200px" }}>
+                          <p style={{ color: "#2ECC71", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: 1, margin: "0 0 4px" }}>✅ Do</p>
+                          <p style={{ color: "#BBCCDD", fontSize: 13, lineHeight: 1.55, margin: 0 }}>{guide.dos}</p>
+                        </div>
+                        <div style={{ flex: "1 1 200px" }}>
+                          <p style={{ color: "#E74C3C", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: 1, margin: "0 0 4px" }}>❌ Don't</p>
+                          <p style={{ color: "#BBCCDD", fontSize: 13, lineHeight: 1.55, margin: 0 }}>{guide.donts}</p>
+                        </div>
+                      </div>
+                      <div style={{ padding: "10px 12px", background: "rgba(255,217,61,0.06)", borderRadius: 8, borderLeft: `3px solid ${e.color}` }}>
+                        <p style={{ color: "#99AABB", fontSize: 11, fontWeight: 800, margin: "0 0 3px" }}>💬 MAGIC PHRASE</p>
+                        <p style={{ color: "#E8EEF4", fontSize: 13, fontStyle: "italic", margin: 0 }}>"{guide.magicPhrase}"</p>
+                      </div>
+                    </div>
+                  )}
+                  <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+                    <button onClick={() => { setPhase("live"); setTranscript(""); setManualInput(""); setLiveEmotion(null); setLiveAnalysis(null); setLiveError(null); setAnimateIn(true); }} style={{ background: "linear-gradient(135deg, #E74C3C, #C0392B)", color: "#fff", border: "none", padding: "13px 30px", borderRadius: 99, fontSize: 15, fontWeight: 800, cursor: "pointer", fontFamily: "'Nunito', sans-serif", boxShadow: "0 4px 20px rgba(231,76,60,0.3)" }}>🎙️ Analyse Another</button>
+                    <button onClick={() => { setPhase("intro"); setAnimateIn(true); }} style={{ background: "rgba(255,255,255,0.08)", color: "#AABBCC", border: "1px solid rgba(255,255,255,0.12)", padding: "13px 30px", borderRadius: 99, fontSize: 15, fontWeight: 700, cursor: "pointer", fontFamily: "'Nunito', sans-serif" }}>Back to Menu</button>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<BossWhisperer />);
+  </script>
+</body>
+</html>
